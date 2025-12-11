@@ -1,0 +1,397 @@
+<div class="profile-container">
+  <!-- Not Logged In State -->
+  <div *ngIf="!isLoggedIn" class="auth-section">
+    <div class="auth-card">
+      <h2>{{ showRegister ? 'Create Account' : 'Welcome Back' }}</h2>
+
+      <!-- Notifications -->
+      <div *ngFor="let notif of (notificationService.getNotifications() | async)" class="alert" [ngClass]="{
+        'alert-success': notif.type === 'success',
+        'alert-danger': notif.type === 'error',
+        'alert-info': notif.type === 'info',
+        'alert-warning': notif.type === 'warning'
+      }" role="alert">
+        {{ notif.message }}
+      </div>
+
+      <!-- Login Form -->
+      <form *ngIf="!showRegister" [formGroup]="loginForm" (ngSubmit)="onLogin()">
+        <div class="form-group">
+          <label for="login-username">Username</label>
+          <input
+            id="login-username"
+            type="text"
+            class="form-control"
+            formControlName="username"
+            placeholder="Enter username"
+          />
+        </div>
+
+        <div class="form-group">
+          <label for="login-password">Password</label>
+          <input
+            id="login-password"
+            type="password"
+            class="form-control"
+            formControlName="password"
+            placeholder="Enter password"
+          />
+        </div>
+
+        <button type="submit" class="btn btn-primary w-100" [disabled]="loading || loginForm.invalid">
+          {{ loading ? 'Logging in...' : 'Log In' }}
+        </button>
+
+        <p class="text-center mt-3 mb-0">
+          Don't have an account?
+          <button type="button" class="btn btn-link" (click)="toggleRegisterForm()">
+            Sign up here
+          </button>
+        </p>
+      </form>
+
+      <!-- Register Form -->
+      <form *ngIf="showRegister" [formGroup]="registerForm" (ngSubmit)="onRegister()">
+        <div class="form-group">
+          <label for="register-username">Username</label>
+          <input
+            id="register-username"
+            type="text"
+            class="form-control"
+            formControlName="username"
+            placeholder="Choose username"
+          />
+        </div>
+
+        <div class="form-group">
+          <label for="register-email">Email (Optional)</label>
+          <input
+            id="register-email"
+            type="email"
+            class="form-control"
+            formControlName="email"
+            placeholder="your@email.com"
+          />
+        </div>
+
+        <div class="form-group">
+          <label for="register-password">Password</label>
+          <input
+            id="register-password"
+            type="password"
+            class="form-control"
+            formControlName="password"
+            placeholder="At least 6 characters"
+          />
+        </div>
+
+        <div class="form-group">
+          <label for="register-confirm">Confirm Password</label>
+          <input
+            id="register-confirm"
+            type="password"
+            class="form-control"
+            formControlName="confirmPassword"
+            placeholder="Confirm password"
+          />
+          <div *ngIf="registerForm.get('confirmPassword')?.errors?.['mismatch']" class="text-danger small mt-1">
+            Passwords do not match
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="register-role">Account Type</label>
+          <select
+            id="register-role"
+            class="form-select"
+            formControlName="role"
+          >
+            <option value="user">User</option>
+            <option value="admin">Admin</option>
+          </select>
+        </div>
+
+        <button type="submit" class="btn btn-success w-100" [disabled]="loading || registerForm.invalid">
+          {{ loading ? 'Creating account...' : 'Sign Up' }}
+        </button>
+
+        <p class="text-center mt-3 mb-0">
+          Already have an account?
+          <button type="button" class="btn btn-link" (click)="toggleRegisterForm()">
+            Log in here
+          </button>
+        </p>
+      </form>
+    </div>
+  </div>
+
+  <!-- Logged In State -->
+  <div *ngIf="isLoggedIn" class="profile-main">
+    <!-- Header -->
+    <div class="profile-header">
+      <div>
+        <h1>{{ currentUser?.username }}'s Profile</h1>
+        <p class="text-muted">Member since {{ currentUser?.created_at | date: 'MMM d, y' }}</p>
+      </div>
+      <button class="btn btn-outline-danger" (click)="onLogout()">
+        Log Out
+      </button>
+    </div>
+
+    <!-- Notifications -->
+    <div *ngFor="let notif of (notificationService.getNotifications() | async)" class="alert" [ngClass]="{
+      'alert-success': notif.type === 'success',
+      'alert-danger': notif.type === 'error',
+      'alert-info': notif.type === 'info',
+      'alert-warning': notif.type === 'warning'
+    }" role="alert">
+      {{ notif.message }}
+    </div>
+
+    <!-- Tab Navigation -->
+    <ul class="nav nav-tabs mb-4">
+      <li class="nav-item">
+        <button
+          class="nav-link"
+          [class.active]="currentTab === 'profile'"
+          (click)="currentTab = 'profile'"
+        >
+          Profile Settings
+        </button>
+      </li>
+      <li class="nav-item">
+        <button
+          class="nav-link"
+          [class.active]="currentTab === 'reviews'"
+          (click)="currentTab = 'reviews'"
+        >
+          My Reviews ({{ totalReviews }})
+        </button>
+      </li>
+    </ul>
+
+    <!-- Profile Tab -->
+    <div *ngIf="currentTab === 'profile'" class="profile-tab">
+      <div class="card">
+        <div class="card-header">
+          <h5 class="mb-0">Account Information</h5>
+        </div>
+        <div class="card-body">
+          <div class="row mb-3">
+            <div class="col-md-6">
+              <strong>Username:</strong>
+              <p class="text-muted">{{ currentUser?.username }}</p>
+            </div>
+            <div class="col-md-6">
+              <strong>Role:</strong>
+              <p class="text-muted">{{ currentUser?.role || 'User' }}</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card mt-4">
+        <div class="card-header">
+          <h5 class="mb-0">Update Profile</h5>
+        </div>
+        <div class="card-body">
+          <form [formGroup]="editForm" (ngSubmit)="onUpdateProfile()">
+            <div class="form-group mb-3">
+              <label for="edit-username">Username</label>
+              <input
+                id="edit-username"
+                type="text"
+                class="form-control"
+                formControlName="username"
+                placeholder="your username"
+              />
+              <small class="text-muted">Leave empty to keep current username</small>
+            </div>
+
+            <div class="form-group mb-3">
+              <label for="edit-email">Email Address</label>
+              <input
+                id="edit-email"
+                type="email"
+                class="form-control"
+                formControlName="email"
+                placeholder="your@email.com"
+              />
+              <small class="text-muted">Leave empty to keep current email</small>
+            </div>
+
+            <hr />
+
+            <h6>Change Password</h6>
+            <p class="text-muted small">Leave blank if you don't want to change your password</p>
+
+            <div class="form-group mb-3">
+              <label for="current-password">Current Password</label>
+              <input
+                id="current-password"
+                type="password"
+                class="form-control"
+                formControlName="currentPassword"
+                placeholder="Enter current password"
+              />
+            </div>
+
+            <div class="form-group mb-3">
+              <label for="new-password">New Password</label>
+              <input
+                id="new-password"
+                type="password"
+                class="form-control"
+                formControlName="newPassword"
+                placeholder="At least 6 characters"
+              />
+            </div>
+
+            <div class="form-group mb-3">
+              <label for="confirm-new-password">Confirm New Password</label>
+              <input
+                id="confirm-new-password"
+                type="password"
+                class="form-control"
+                formControlName="confirmPassword"
+                placeholder="Confirm new password"
+              />
+            </div>
+
+            <button type="submit" class="btn btn-primary" [disabled]="loading">
+              {{ loading ? 'Saving...' : 'Save Changes' }}
+            </button>
+          </form>
+        </div>
+      </div>
+
+      <div class="card mt-4">
+        <div class="card-header">
+          <h5 class="mb-0 text-danger">Delete Account</h5>
+        </div>
+        <div class="card-body">
+          <p class="text-muted">Deleting your account will remove your user record. This action cannot be undone.</p>
+          <button class="btn btn-danger" (click)="onDeleteAccount()">Delete My Account</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Reviews Tab -->
+    <div *ngIf="currentTab === 'reviews'" class="reviews-tab">
+      <div *ngIf="reviewsLoading" class="text-center">
+        <div class="spinner-border" role="status">
+          <span class="visually-hidden">Loading reviews...</span>
+        </div>
+      </div>
+
+      <div *ngIf="!reviewsLoading && userReviews.length === 0" class="alert alert-info">
+        <p>You haven't submitted any reviews yet.</p>
+        <p>
+          <a [routerLink]="['/games']" class="btn btn-sm btn-primary">Browse Games</a>
+        </p>
+      </div>
+
+      <div *ngIf="!reviewsLoading && userReviews.length > 0" class="reviews-list">
+        <div class="review-card" *ngFor="let review of userReviews">
+          <div class="review-header">
+            <div>
+              <h6 class="mb-1">
+                <a [routerLink]="['/games', review.appid]">{{ review.game_name }}</a>
+              </h6>
+              <small class="text-muted">{{ review.created_at | date: 'MMM d, y · HH:mm' }}</small>
+            </div>
+            <div class="btn-group btn-group-sm">
+              <button
+                class="btn btn-outline-primary"
+                *ngIf="editingReviewId !== review.review_id"
+                (click)="startEditReview(review)"
+                title="Edit review"
+              >
+                Edit
+              </button>
+              <button
+                class="btn btn-outline-danger"
+                (click)="deleteReview(review.review_id, review.appid)"
+                title="Delete review"
+              >
+                ✕
+              </button>
+            </div>
+          </div>
+
+          <div class="review-rating" *ngIf="editingReviewId !== review.review_id">
+            <span class="badge" [ngClass]="review.rating >= 50 ? 'bg-success' : 'bg-danger'">
+              {{ review.rating }}% Rating
+            </span>
+          </div>
+
+          <div *ngIf="editingReviewId === review.review_id" class="edit-review-form mt-2">
+            <div class="mb-2">
+              <label class="form-label">Rating (0-100)</label>
+              <input type="number" class="form-control form-control-sm" [(ngModel)]="editReview.rating" min="0" max="100" />
+            </div>
+            <div class="mb-2">
+              <label class="form-label">Comment</label>
+              <textarea class="form-control" rows="3" [(ngModel)]="editReview.comment"></textarea>
+            </div>
+            <div class="d-flex gap-2">
+              <button class="btn btn-success btn-sm" (click)="saveEditReview(review.appid, review.review_id)">Save</button>
+              <button class="btn btn-secondary btn-sm" (click)="cancelEditReview()">Cancel</button>
+            </div>
+          </div>
+
+          <p class="review-comment mt-2" *ngIf="editingReviewId !== review.review_id">{{ review.comment }}</p>
+        </div>
+
+        <!-- Pagination -->
+        <nav *ngIf="totalReviewPages > 1" class="mt-4">
+          <ul class="pagination justify-content-center">
+            <li class="page-item" [class.disabled]="currentReviewPage === 1">
+              <button
+                class="page-link"
+                (click)="goToReviewPage(1)"
+                [disabled]="currentReviewPage === 1"
+              >
+                First
+              </button>
+            </li>
+            <li class="page-item" [class.disabled]="currentReviewPage === 1">
+              <button
+                class="page-link"
+                (click)="goToReviewPage(currentReviewPage - 1)"
+                [disabled]="currentReviewPage === 1"
+              >
+                Previous
+              </button>
+            </li>
+
+            <li class="page-item active">
+              <span class="page-link">
+                Page {{ currentReviewPage }} of {{ totalReviewPages }}
+              </span>
+            </li>
+
+            <li class="page-item" [class.disabled]="currentReviewPage === totalReviewPages">
+              <button
+                class="page-link"
+                (click)="goToReviewPage(currentReviewPage + 1)"
+                [disabled]="currentReviewPage === totalReviewPages"
+              >
+                Next
+              </button>
+            </li>
+            <li class="page-item" [class.disabled]="currentReviewPage === totalReviewPages">
+              <button
+                class="page-link"
+                (click)="goToReviewPage(totalReviewPages)"
+                [disabled]="currentReviewPage === totalReviewPages"
+              >
+                Last
+              </button>
+            </li>
+          </ul>
+        </nav>
+      </div>
+    </div>
+  </div>
+</div>
